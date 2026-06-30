@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Кроссворд</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    background: transparent;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+    font-family: 'Arial', sans-serif;
+  }
+  .crossword {
+    display: grid;
+    grid-template-columns: repeat(12, 44px);
+    grid-template-rows: repeat(12, 44px);
+    gap: 2px;
+    background: transparent;
+    padding: 25px;
+  }
+  .cell {
+    width: 44px;
+    height: 44px;
+    position: relative;
+  }
+  .cell input {
+    width: 100%;
+    height: 100%;
+    border: 2px solid #8B4513;
+    background: #FDF8F0;
+    text-align: center;
+    font-size: 22px;
+    font-weight: bold;
+    text-transform: uppercase;
+    outline: none;
+    border-radius: 4px;
+    color: #000;
+  }
+  .cell input:focus {
+    border-color: #5a2d0c;
+    box-shadow: 0 0 5px rgba(139,69,19,0.5);
+  }
+  .cell.empty {
+    background: transparent;
+    border: none;
+  }
+  /* Цифры снаружи клеток */
+  .cell .number-top {
+    position: absolute;
+    top: -20px;
+    left: 2px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #8B4513;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .cell .number-left {
+    position: absolute;
+    top: 2px;
+    left: -20px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #8B4513;
+    pointer-events: none;
+    z-index: 10;
+  }
+  /* Широкая цветная обводка */
+  .hl-green input { border: 4px solid #008000; }
+  .hl-orange input { border: 4px solid #FF8C00; }
+  .hl-red input { border: 4px solid #FF0000; }
+  .hl-yellow input { border: 4px solid #DAA520; }
+  .hl-blue input { border: 4px solid #0000CD; }
+  .hl-purple input { border: 4px solid #800080; }
+  .hl-pink input { border: 4px solid #FF1493; }
+  .hl-brown input { border: 4px solid #654321; }
+
+  @keyframes flashGreen {
+    0% { box-shadow: 0 0 0 0 rgba(57, 255, 20, 0.9); }
+    50% { box-shadow: 0 0 20px 8px rgba(57, 255, 20, 0.9); }
+    100% { box-shadow: 0 0 0 0 rgba(57, 255, 20, 0); }
+  }
+  @keyframes flashRed {
+    0% { box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.9); }
+    50% { box-shadow: 0 0 20px 8px rgba(255, 0, 0, 0.9); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 0, 0, 0); }
+  }
+  .correct input {
+    animation: flashGreen 1s ease-out;
+  }
+  .wrong input {
+    animation: flashRed 1s ease-out;
+  }
+</style>
+</head>
+<body>
+
+<div class="crossword" id="crossword"></div>
+
+<script>
+const ROWS = 12;
+const COLS = 12;
+
+const words = [
+  { word: "dinosaur",   dir: "V", row: 0, col: 0, num: 1 },
+  { word: "sunglasses", dir: "H", row: 4, col: 0, num: 2 },
+  { word: "bike",       dir: "H", row: 0, col: 8, num: 3 },
+  { word: "burger",     dir: "V", row: 0, col: 8, num: 4 },
+  { word: "gangster",   dir: "V", row: 1, col: 3, num: 5 },
+  { word: "plane",      dir: "V", row: 2, col: 5, num: 6 },
+  { word: "watch",      dir: "V", row: 6, col: 7, num: 7 },
+  { word: "robot",      dir: "H", row: 8, col: 3, num: 8 },
+  { word: "car",        dir: "H", row: 9, col: 7, num: 9 }
+];
+
+const highlights = {
+  "0,8":  "hl-green",
+  "3,0":  "hl-orange",
+  "8,4":  "hl-red",
+  "0,10": "hl-yellow",
+  "9,7":  "hl-blue",
+  "7,7":  "hl-purple",
+  "4,6":  "hl-pink",
+  "7,3":  "hl-brown"
+};
+
+const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+
+words.forEach(w => {
+  for (let i = 0; i < w.word.length; i++) {
+    const r = w.dir === "H" ? w.row : w.row + i;
+    const c = w.dir === "H" ? w.col + i : w.col;
+    grid[r][c] = w.word[i].toUpperCase();
+  }
+});
+
+// Собираем начала слов для каждой клетки
+const wordStarts = {};
+words.forEach(w => {
+  const key = `${w.row},${w.col}`;
+  if (!wordStarts[key]) wordStarts[key] = [];
+  wordStarts[key].push(w);
+});
+
+const container = document.getElementById("crossword");
+const inputs = {};
+
+for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS; c++) {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    if (grid[r][c]) {
+      const key = `${r},${c}`;
+      if (highlights[key]) cell.classList.add(highlights[key]);
+      
+      // Добавляем цифры снаружи клетки
+      const starts = wordStarts[key];
+      if (starts) {
+        starts.forEach(w => {
+          const numSpan = document.createElement("span");
+          numSpan.textContent = w.num;
+          if (w.dir === "V") {
+            numSpan.className = "number-top";
+          } else {
+            numSpan.className = "number-left";
+          }
+          cell.appendChild(numSpan);
+        });
+      }
+      
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.maxLength = 1;
+      inp.dataset.row = r;
+      inp.dataset.col = c;
+      inp.addEventListener("input", handleInput);
+      cell.appendChild(inp);
+      inputs[key] = inp;
+    } else {
+      cell.classList.add("empty");
+    }
+    container.appendChild(cell);
+  }
+}
+
+function handleInput(e) {
+  const inp = e.target;
+  inp.value = inp.value.toUpperCase().replace(/[^A-Z]/g, "");
+  
+  const r = parseInt(inp.dataset.row);
+  const c = parseInt(inp.dataset.col);
+  
+  words.forEach(w => {
+    const cells = getWordCells(w);
+    const contains = cells.some(([cr, cc]) => cr === r && cc === c);
+    if (!contains) return;
+    
+    const entered = cells.map(([cr, cc]) => {
+      const el = inputs[`${cr},${cc}`];
+      return el.value.toUpperCase();
+    });
+    
+    const allFilled = entered.every(ch => ch.length === 1);
+    if (!allFilled) return;
+    
+    const enteredWord = entered.join("");
+    const correctWord = w.word.toUpperCase();
+    
+    cells.forEach(([cr, cc]) => {
+      const el = inputs[`${cr},${cc}`];
+      el.parentElement.classList.remove("correct", "wrong");
+    });
+    
+    void container.offsetWidth;
+    
+    if (enteredWord === correctWord) {
+      cells.forEach(([cr, cc]) => {
+        inputs[`${cr},${cc}`].parentElement.classList.add("correct");
+      });
+    } else {
+      cells.forEach(([cr, cc]) => {
+        inputs[`${cr},${cc}`].parentElement.classList.add("wrong");
+      });
+    }
+  });
+}
+
+function getWordCells(w) {
+  const cells = [];
+  for (let i = 0; i < w.word.length; i++) {
+    const r = w.dir === "H" ? w.row : w.row + i;
+    const c = w.dir === "H" ? w.col + i : w.col;
+    cells.push([r, c]);
+  }
+  return cells;
+}
+</script>
+
+</body>
+</html>
